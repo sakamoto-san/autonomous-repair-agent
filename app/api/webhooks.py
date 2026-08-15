@@ -17,7 +17,7 @@ async def receive_github_webhook(request: Request):
         if event_type == "pull_request":
             action = payload.get("action")
             
-            if action == "opened":
+            if action in ["opened", "reopened", "synchronize"]:
                 repo_name = payload["repository"]["full_name"]
                 pr_number = payload["pull_request"]["number"]
                 logger.info(f"Processing PR {pr_number} on {repo_name}")

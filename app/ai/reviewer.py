@@ -1,35 +1,35 @@
 import os
-from langchain_huggingface import HuggingFaceEndpoint
+import requests
 from langchain_core.prompts import PromptTemplate
 
 def analyze_code_diff(diff_text: str) -> str:
-    """
-    Takes a Git diff string, passes it through a LangChain prompt, 
-    and returns an automated code review from a HuggingFace LLM.
-    """
-
-    llm = HuggingFaceEndpoint(
-        repo_id="mistralai/Mistral-7B-Instruct-v0.3",
-        task="text-generation",
-        max_new_tokens=512,
-        temperature=0.1,
-        do_sample=False,
-        huggingfacehub_api_token=os.getenv("HUGGINGFACE_API_KEY")
-    )
-
     template = """You are a strict Senior Software Engineer reviewing a Pull Request.
     Analyze the following code diff for bugs, time-complexity issues, or bad practices.
-    Do not hallucinate. Keep your review concise and format it in Markdown.
-
+    Keep your review concise and format it in Markdown.
+    
     Code Diff:
-    {diff}
-
-    Review:"""
-
+    {diff}"""
+    
     prompt = PromptTemplate.from_template(template)
+    formatted_prompt = prompt.format(diff=diff_text)
     
-    chain = prompt | llm
-
-    response = chain.invoke({"diff": diff_text})
+    url = "https://router.huggingface.co/v1/chat/completions"
     
-    return response.strip()
+    headers = {
+        "Authorization": f"Bearer {os.getenv('HUGGINGFACE_API_KEY')}",
+        "Content-Type": "application/json"
+    }
+    
+    payload = {
+        "model": "Qwen/Qwen2.5-Coder-32B-Instruct",
+        "messages": [{"role": "user", "content": formatted_prompt}],
+        "max_tokens": 512,
+        "temperature": 0.1
+    }
+    
+    response = requests.post(url, headers=headers, json=payload)
+    
+    if response.status_code == 200:
+        return response.json()["choices"][0]["message"]["content"].strip()
+    else:
+        return f"AI Error: {response.text}"
